@@ -1,8 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
+import {
+  Check,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBag,
+  SlidersHorizontal,
+  Trash2,
+  X,
+  MessageCircle,
+  Eye,
+  Leaf,
+  Heart,
+  Share2,
+} from "lucide-react";
 import Header from "../../components/Header";
+import AnnouncementBar from "../../components/AnnouncementBar";
+import Footer from "../../components/Footer";
+import TrustStrip from "../../components/TrustStrip";
+import { waLink } from "../../lib/site";
+import { flyToCart } from "../../lib/fly";
 import { api } from "../../lib/api";
 
 type Product = {
@@ -23,7 +44,31 @@ type CartItem = {
   name: string;
   price: number;
   quantity: number;
+  image?: string;
 };
+
+// Small product thumbnail used in cart and checkout
+function Thumb({ src, alt }: { src?: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#f7f0dc] text-[#5a8a46]">
+      {src && !failed ? (
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          sizes="64px"
+          unoptimized
+          onError={() => setFailed(true)}
+          className="object-contain p-1"
+        />
+      ) : (
+        <Leaf size={22} />
+      )}
+    </span>
+  );
+}
 
 type Customer = {
   name: string;
@@ -79,6 +124,10 @@ export default function ProductsPage() {
   const [toast, setToast] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [failedImages, setFailedImages] = useState<string[]>([]);
+  const [quickView, setQuickView] = useState<Product | null>(null);
+  const [quickQty, setQuickQty] = useState(1);
+  const [wishlist, setWishlist] = useState<string[]>([]);
+  const [showSaved, setShowSaved] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All Products");
@@ -145,6 +194,76 @@ export default function ProductsPage() {
     setHydrated(true);
   }, []);
 
+  // Load saved wishlist
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("naira-agro-wishlist");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved) setWishlist(JSON.parse(saved));
+    } catch {
+      localStorage.removeItem("naira-agro-wishlist");
+    }
+  }, []);
+
+  // Subtle 3D tilt that follows the mouse (mouse only, not touch)
+  const tilt = (e: React.MouseEvent<HTMLElement>) => {
+    if (window.matchMedia("(pointer: coarse), (prefers-reduced-motion: reduce)").matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.transform = `perspective(900px) rotateX(${-y * 6}deg) rotateY(${x * 6}deg) translateY(-6px)`;
+  };
+
+  const untilt = (e: React.MouseEvent<HTMLElement>) => {
+    e.currentTarget.style.transform = "";
+  };
+
+  const toggleWishlist = (name: string) => {
+    setWishlist((current) => {
+      const next = current.includes(name)
+        ? current.filter((n) => n !== name)
+        : [...current, name];
+      localStorage.setItem("naira-agro-wishlist", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  // Quick view open/close, kept in the URL so it can be shared
+  const openQuick = (product: Product) => {
+    setQuickQty(1);
+    setQuickView(product);
+    window.history.replaceState(
+      {},
+      "",
+      `/products?view=${encodeURIComponent(product.name)}`
+    );
+  };
+
+  const closeQuick = () => {
+    closeQuick();
+    if (window.location.search.includes("view=")) {
+      window.history.replaceState({}, "", "/products");
+    }
+  };
+
+  const shareProduct = async (product: Product) => {
+    const url = `${window.location.origin}/products?view=${encodeURIComponent(
+      product.name
+    )}`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product.name, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        showToast("Product link copied!");
+      }
+    } catch {
+      // user cancelled sharing
+    }
+  };
+
   // Header icon opens cart drawer
   useEffect(() => {
     const openCart = () => setCartOpen(true);
@@ -171,6 +290,7 @@ export default function ProductsPage() {
         setCartOpen(false);
         setCheckoutOpen(false);
         setMobileFiltersOpen(false);
+        closeQuick();
       }
     };
 
@@ -183,7 +303,7 @@ export default function ProductsPage() {
 
   // Prevent background scrolling
   useEffect(() => {
-    if (mobileFiltersOpen || checkoutOpen || cartOpen) {
+    if (mobileFiltersOpen || checkoutOpen || cartOpen || quickView) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -192,7 +312,7 @@ export default function ProductsPage() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [mobileFiltersOpen, checkoutOpen, cartOpen]);
+  }, [mobileFiltersOpen, checkoutOpen, cartOpen, quickView]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -200,11 +320,10 @@ export default function ProductsPage() {
   };
 
   // Add to cart
-  const addToCart = (product: Product) => {
+  const addToCart = (product: Product, qty = 1) => {
     if (product.price === 0) {
       window.open(
-        "https://wa.me/?text=" +
-          encodeURIComponent(
+        waLink(
             "Hello Naira Agro, I want to enquire about " + product.name
           ),
         "_blank"
@@ -227,7 +346,8 @@ export default function ProductsPage() {
         {
           name: product.name,
           price: product.price,
-          quantity: 1,
+          quantity: qty,
+          image: product.image,
         },
       ];
     });
@@ -236,11 +356,10 @@ export default function ProductsPage() {
   };
 
   // Direct Buy Now
-  const buyNow = (product: Product) => {
+  const buyNow = (product: Product, qty = 1) => {
     if (product.price === 0) {
       window.open(
-        "https://wa.me/?text=" +
-          encodeURIComponent(
+        waLink(
             "Hello Naira Agro, I want to enquire about " + product.name
           ),
         "_blank"
@@ -252,7 +371,8 @@ export default function ProductsPage() {
       {
         name: product.name,
         price: product.price,
-        quantity: 1,
+        quantity: qty,
+        image: product.image,
       },
     ]);
 
@@ -282,6 +402,18 @@ export default function ProductsPage() {
     // Open full-screen checkout directly
     buyNow(selectedProduct);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products]);
+
+  // Open Quick View from a shared link (?view=Product%20Name)
+  useEffect(() => {
+    if (products.length === 0) return;
+
+    const name = new URLSearchParams(window.location.search).get("view");
+    if (!name) return;
+
+    const match = products.find((product) => product.name === name);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (match) setQuickView(match);
   }, [products]);
 
   const updateQuantity = (name: string, change: number) => {
@@ -327,7 +459,11 @@ export default function ProductsPage() {
             ? min === 0 && max === 5000
             : product.price >= min && product.price <= max;
 
-        return matchesSearch && matchesCategory && matchesPrice;
+        const matchesSaved = !showSaved || wishlist.includes(product.name);
+
+        return (
+          matchesSearch && matchesCategory && matchesPrice && matchesSaved
+        );
       })
       .sort((a, b) => {
         switch (sortBy) {
@@ -354,7 +490,16 @@ export default function ProductsPage() {
             return 0;
         }
       });
-  }, [products, searchTerm, selectedCategory, minPrice, maxPrice, sortBy]);
+  }, [
+    products,
+    searchTerm,
+    selectedCategory,
+    minPrice,
+    maxPrice,
+    sortBy,
+    showSaved,
+    wishlist,
+  ]);
 
   const clearAllFilters = () => {
     setSearchTerm("");
@@ -362,6 +507,7 @@ export default function ProductsPage() {
     setMinPrice("0");
     setMaxPrice("5000");
     setSortBy("featured");
+    setShowSaved(false);
   };
 
   const invalidPriceRange =
@@ -441,7 +587,7 @@ Total: ₹${checkoutTotal}
 
 Please confirm my order and delivery details.`;
 
-    window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank");
+    window.open(waLink(message), "_blank");
 
     setCheckoutOpen(false);
     setCartOpen(false);
@@ -451,37 +597,34 @@ Please confirm my order and delivery details.`;
   };
 
   return (
-    <main className="min-h-screen bg-[#fcfbf7] text-[#244b35]">
+    <main className="min-h-screen bg-[#fdf8ec] text-[#1f5a3f]">
       {/* Toast */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-5 top-24 z-[120] flex max-w-[calc(100%-2.5rem)] items-center gap-3 rounded-2xl border border-green-200 bg-white px-5 py-4 text-[#244b35] shadow-2xl"
+          className="menu-in fixed right-5 top-24 z-[120] flex max-w-[calc(100%-2.5rem)] items-center gap-3 rounded-2xl border border-green-200 bg-white px-5 py-4 text-sm font-medium text-[#1f5a3f] shadow-2xl"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-xl text-green-700">
-            ✓
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+            <Check size={18} />
           </span>
           {toast}
         </div>
       )}
 
-      {/* Announcement */}
-      <div className="bg-[#244b35] px-4 py-3 text-center text-sm text-white">
-        🌿 Natural goodness, from our farm to your home
-      </div>
+      <AnnouncementBar />
 
       <Header />
 
       {/* CART DRAWER */}
       {cartOpen && (
         <div
-          className="fixed inset-0 z-[100] bg-black/40"
+          className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm"
           onClick={() => setCartOpen(false)}
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white p-6 shadow-2xl"
+            className="menu-in absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-[#fdf8ec] p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b pb-5">
               <div>
@@ -494,20 +637,20 @@ Please confirm my order and delivery details.`;
               <button
                 onClick={() => setCartOpen(false)}
                 aria-label="Close cart"
-                className="text-3xl text-gray-500 hover:text-black"
+                className="rounded-full border border-green-900/15 bg-white p-2 text-gray-500 transition hover:text-black"
               >
-                ×
+                <X size={20} />
               </button>
             </div>
 
             {cart.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center">
-                <span className="text-5xl">🛒</span>
+                <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#e8f0dc] text-[#5a8a46]"><ShoppingBag size={34} /></span>
                 <p className="mt-4 font-semibold">Your cart is empty</p>
 
                 <button
                   onClick={() => setCartOpen(false)}
-                  className="mt-5 rounded-full bg-[#244b35] px-6 py-3 text-white"
+                  className="mt-5 rounded-full bg-[#1f5a3f] px-6 py-3 text-white"
                 >
                   Continue Shopping
                 </button>
@@ -518,9 +661,11 @@ Please confirm my order and delivery details.`;
                   {cart.map((item) => (
                     <div
                       key={item.name}
-                      className="flex items-center justify-between gap-3 border-b pb-5"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-green-900/10 bg-white p-4 shadow-sm"
                     >
-                      <div className="min-w-0">
+                      <Thumb src={item.image} alt={item.name} />
+
+                      <div className="min-w-0 flex-1">
                         <h3 className="font-bold">{item.name}</h3>
 
                         <p className="text-sm text-gray-500">
@@ -529,9 +674,9 @@ Please confirm my order and delivery details.`;
 
                         <button
                           onClick={() => removeItem(item.name)}
-                          className="mt-2 text-sm text-red-600 hover:underline"
+                          className="mt-2 inline-flex items-center gap-1 text-sm text-red-600 hover:underline"
                         >
-                          Remove
+                          <Trash2 size={14} /> Remove
                         </button>
                       </div>
 
@@ -539,9 +684,9 @@ Please confirm my order and delivery details.`;
                         <button
                           onClick={() => updateQuantity(item.name, -1)}
                           aria-label={`Decrease ${item.name} quantity`}
-                          className="h-8 w-8 rounded-full border"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-green-900/20 transition hover:bg-[#e8f0dc]"
                         >
-                          −
+                          <Minus size={14} />
                         </button>
 
                         <span>{item.quantity}</span>
@@ -549,9 +694,9 @@ Please confirm my order and delivery details.`;
                         <button
                           onClick={() => updateQuantity(item.name, 1)}
                           aria-label={`Increase ${item.name} quantity`}
-                          className="h-8 w-8 rounded-full border"
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-green-900/20 transition hover:bg-[#e8f0dc]"
                         >
-                          +
+                          <Plus size={14} />
                         </button>
                       </div>
 
@@ -574,7 +719,7 @@ Please confirm my order and delivery details.`;
                       setCartOpen(false);
                       setCheckoutOpen(true);
                     }}
-                    className="w-full rounded-full bg-[#244b35] py-4 font-bold text-white hover:bg-green-800"
+                    className="w-full rounded-full bg-[#1f5a3f] py-4 font-bold text-white shadow-lg shadow-green-950/15 transition hover:-translate-y-0.5 hover:bg-[#123524]"
                   >
                     Proceed to Checkout →
                   </button>
@@ -587,13 +732,13 @@ Please confirm my order and delivery details.`;
 
       {/* FULL SCREEN CHECKOUT */}
       {checkoutOpen && (
-        <div className="fixed inset-0 z-[110] h-screen w-full overflow-y-auto bg-[#fcfbf7]">
+        <div className="fixed inset-0 z-[110] h-screen w-full overflow-y-auto bg-[#fdf8ec]">
           <div className="min-h-screen w-full px-5 py-8 md:px-12 lg:px-20">
             <div className="mx-auto max-w-6xl">
               {/* Checkout Header */}
               <div className="mb-8 flex items-center justify-between border-b border-green-900/10 pb-6">
                 <div>
-                  <p className="font-semibold tracking-widest text-[#71965b]">
+                  <p className="font-semibold tracking-widest text-[#5a8a46]">
                     NAIRA AGRO
                   </p>
 
@@ -612,6 +757,44 @@ Please confirm my order and delivery details.`;
                   ×
                 </button>
               </div>
+
+              <ol
+                className="mb-8 flex items-center gap-2 text-sm font-medium sm:gap-4"
+                aria-label="Checkout progress"
+              >
+                {[
+                  { label: "Cart", state: "done" },
+                  { label: "Details", state: "current" },
+                  { label: "Confirm on WhatsApp", state: "todo" },
+                ].map((step, i) => (
+                  <li key={step.label} className="flex items-center gap-2 sm:gap-4">
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-current={step.state === "current" ? "step" : undefined}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
+                          step.state === "done"
+                            ? "bg-[#5a8a46] text-white"
+                            : step.state === "current"
+                              ? "bg-[#1f5a3f] text-white"
+                              : "border border-green-900/20 bg-white text-gray-400"
+                        }`}
+                      >
+                        {step.state === "done" ? <Check size={16} /> : i + 1}
+                      </span>
+                      <span
+                        className={
+                          step.state === "todo" ? "text-gray-400" : "text-[#1f5a3f]"
+                        }
+                      >
+                        {step.label}
+                      </span>
+                    </span>
+                    {i < 2 && (
+                      <span className="h-px w-6 bg-green-900/20 sm:w-12" />
+                    )}
+                  </li>
+                ))}
+              </ol>
 
               <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
                 {/* Customer Form */}
@@ -724,7 +907,7 @@ Please confirm my order and delivery details.`;
 
                     <button
                       type="submit"
-                      className="w-full rounded-full bg-[#244b35] px-6 py-4 font-semibold text-white transition hover:bg-green-800"
+                      className="w-full rounded-full bg-[#1f5a3f] px-6 py-4 font-semibold text-white transition hover:bg-green-800"
                     >
                       Confirm & Continue to WhatsApp →
                     </button>
@@ -746,7 +929,9 @@ Please confirm my order and delivery details.`;
                         key={item.name}
                         className="flex justify-between gap-4 border-b border-gray-100 pb-5"
                       >
-                        <div>
+                        <Thumb src={item.image} alt={item.name} />
+
+                        <div className="min-w-0 flex-1">
                           <h4 className="font-semibold">{item.name}</h4>
 
                           <p className="mt-1 text-sm text-gray-500">
@@ -782,7 +967,7 @@ Please confirm my order and delivery details.`;
                     </div>
                   </div>
 
-                  <div className="mt-6 rounded-2xl bg-[#edf2e7] p-5">
+                  <div className="mt-6 rounded-2xl bg-[#e8f0dc] p-5">
                     <p className="font-semibold">
                       🌿 Thank you for choosing Naira Agro!
                     </p>
@@ -795,7 +980,7 @@ Please confirm my order and delivery details.`;
 
                   <button
                     onClick={() => setCheckoutOpen(false)}
-                    className="mt-6 w-full rounded-full border border-[#244b35] py-3 font-semibold text-[#244b35] transition hover:bg-[#edf2e7]"
+                    className="mt-6 w-full rounded-full border border-[#1f5a3f] py-3 font-semibold text-[#1f5a3f] transition hover:bg-[#e8f0dc]"
                   >
                     ← Continue Shopping
                   </button>
@@ -806,37 +991,92 @@ Please confirm my order and delivery details.`;
         </div>
       )}
 
-      {/* COMBINED SEARCH + FILTER */}
+      {/* SEARCH + FILTER */}
       <section className="mx-auto max-w-7xl px-6 pt-8">
-        <div className="flex flex-col gap-3 rounded-2xl border border-green-900/10 bg-white p-4 shadow-sm sm:flex-row">
+        <div className="flex flex-col gap-3 rounded-2xl border border-green-900/10 bg-white p-3 shadow-sm sm:flex-row">
           <div className="relative flex-1">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl">
-              🔍
-            </span>
+            <Search
+              size={20}
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#5a8a46]"
+            />
 
             <input
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search honey, moringa, fruits, dairy..."
-              className="w-full rounded-xl border border-green-900/20 bg-[#fcfbf7] py-3 pl-12 pr-4 text-[#244b35] outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-100"
+              aria-label="Search products"
+              className="w-full rounded-xl border border-transparent bg-[#f5f6ef] py-3 pl-12 pr-4 text-[#1f5a3f] outline-none transition focus:border-green-700 focus:bg-white focus:ring-4 focus:ring-green-700/10"
             />
           </div>
 
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sort products"
+            className="rounded-xl border border-green-900/15 bg-white px-4 py-3 text-sm font-medium outline-none transition focus:border-green-700 focus:ring-4 focus:ring-green-700/10"
+          >
+            <option value="featured">Featured</option>
+            <option value="low">Price: Low to High</option>
+            <option value="high">Price: High to Low</option>
+            <option value="az">Name: A to Z</option>
+          </select>
+
           <button
             onClick={() => setMobileFiltersOpen(true)}
-            className="inline-flex items-center justify-center gap-3 rounded-xl bg-[#244b35] px-7 py-3 font-semibold text-white transition hover:bg-green-800"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1f5a3f] px-6 py-3 font-semibold text-white transition hover:bg-[#123524]"
           >
-            ☰ Filters & Sorting
+            <SlidersHorizontal size={18} /> Filters & Sorting
           </button>
         </div>
 
+        {(categories.length > 1 || wishlist.length > 0) && (
+          <div
+            className="mt-4 flex gap-2 overflow-x-auto pb-1"
+            role="group"
+            aria-label="Categories"
+          >
+            {wishlist.length > 0 && (
+              <button
+                onClick={() => setShowSaved((v) => !v)}
+                aria-pressed={showSaved}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-5 py-2 text-sm font-medium transition ${
+                  showSaved
+                    ? "border-[#d9a441] bg-[#d9a441] text-[#123524]"
+                    : "border-[#d9a441]/60 bg-white text-[#8a6320] hover:bg-[#fbf1d9]"
+                }`}
+              >
+                <Heart size={14} fill={showSaved ? "currentColor" : "none"} />
+                Saved ({wishlist.length})
+              </button>
+            )}
+
+            {categories.map((category) => (
+              <button
+                key={category}
+                onClick={() => setSelectedCategory(category)}
+                aria-pressed={selectedCategory === category}
+                className={`shrink-0 rounded-full border px-5 py-2 text-sm font-medium transition ${
+                  selectedCategory === category
+                    ? "border-[#1f5a3f] bg-[#1f5a3f] text-white"
+                    : "border-green-900/15 bg-white text-[#4b5d4f] hover:bg-[#e8f0dc]"
+                }`}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
-          <span>Showing {filteredProducts.length} products</span>
+          <span>
+            Showing {filteredProducts.length} product
+            {filteredProducts.length === 1 ? "" : "s"}
+          </span>
 
           <button
             onClick={clearAllFilters}
-            className="font-semibold text-[#71965b] hover:underline"
+            className="font-semibold text-[#5a8a46] hover:underline"
           >
             Clear Search & Filters ↺
           </button>
@@ -872,7 +1112,7 @@ Please confirm my order and delivery details.`;
                 <div className="flex items-center gap-4">
                   <button
                     onClick={clearAllFilters}
-                    className="text-sm font-semibold text-[#71965b] hover:underline"
+                    className="text-sm font-semibold text-[#5a8a46] hover:underline"
                   >
                     Clear All
                   </button>
@@ -895,14 +1135,14 @@ Please confirm my order and delivery details.`;
                   {categories.map((category) => (
                     <label
                       key={category}
-                      className="flex cursor-pointer items-center gap-3 text-sm text-gray-700 hover:text-[#244b35]"
+                      className="flex cursor-pointer items-center gap-3 text-sm text-gray-700 hover:text-[#1f5a3f]"
                     >
                       <input
                         type="radio"
                         name="category"
                         checked={selectedCategory === category}
                         onChange={() => setSelectedCategory(category)}
-                        className="h-4 w-4 accent-[#244b35]"
+                        className="h-4 w-4 accent-[#1f5a3f]"
                       />
 
                       {category}
@@ -977,7 +1217,7 @@ Please confirm my order and delivery details.`;
 
               <button
                 onClick={clearAllFilters}
-                className="mt-6 w-full rounded-full border border-[#244b35] px-5 py-2.5 text-sm font-semibold text-[#244b35] transition hover:bg-[#edf2e7]"
+                className="mt-6 w-full rounded-full border border-[#1f5a3f] px-5 py-2.5 text-sm font-semibold text-[#1f5a3f] transition hover:bg-[#e8f0dc]"
               >
                 Clear All Filters ↺
               </button>
@@ -985,7 +1225,7 @@ Please confirm my order and delivery details.`;
               <button
                 onClick={() => setMobileFiltersOpen(false)}
                 disabled={invalidPriceRange}
-                className="mt-4 w-full rounded-full bg-[#244b35] px-5 py-3 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-4 w-full rounded-full bg-[#1f5a3f] px-5 py-3 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Show {filteredProducts.length} Products
               </button>
@@ -995,16 +1235,27 @@ Please confirm my order and delivery details.`;
 
         {/* PRODUCTS AREA */}
         <div className="min-w-0 w-full flex-1">
-          <div className="mb-6">
-            <h2 className="text-xl font-bold"></h2>
-
-            <p className="mt-1 text-sm text-gray-600"></p>
-          </div>
-
           {loading ? (
-            <p className="rounded-xl bg-white p-8 text-center text-gray-600">
-              Loading products...
-            </p>
+            <div
+              className="grid gap-8 sm:grid-cols-2 xl:grid-cols-3"
+              aria-busy="true"
+              aria-label="Loading products"
+            >
+              {[0, 1, 2].map((n) => (
+                <div
+                  key={n}
+                  className="animate-pulse overflow-hidden rounded-3xl border border-green-900/10 bg-white"
+                >
+                  <div className="h-72 bg-[#eef0e6]" />
+                  <div className="space-y-3 p-7">
+                    <div className="h-3 w-1/3 rounded bg-[#eef0e6]" />
+                    <div className="h-6 w-2/3 rounded bg-[#eef0e6]" />
+                    <div className="h-3 w-full rounded bg-[#eef0e6]" />
+                    <div className="h-11 w-full rounded-full bg-[#eef0e6]" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : loadError ? (
             <p className="rounded-xl bg-white p-8 text-center text-red-600">
               {loadError}
@@ -1025,7 +1276,7 @@ Please confirm my order and delivery details.`;
 
               <button
                 onClick={clearAllFilters}
-                className="mt-6 rounded-full bg-[#244b35] px-6 py-3 font-semibold text-white"
+                className="mt-6 rounded-full bg-[#1f5a3f] px-6 py-3 font-semibold text-white"
               >
                 Clear Filters
               </button>
@@ -1035,10 +1286,12 @@ Please confirm my order and delivery details.`;
               {filteredProducts.map((product) => (
                 <article
                   key={product.name}
-                  className="group overflow-hidden rounded-3xl border border-green-900/10 bg-white shadow-sm transition-all duration-500 ease-out hover:-translate-y-2 hover:shadow-2xl"
+                  onMouseMove={tilt}
+                  onMouseLeave={untilt}
+                  className="group flex flex-col overflow-hidden rounded-[1.75rem] border border-green-900/10 bg-white shadow-sm transition-[transform,box-shadow] duration-300 ease-out will-change-transform hover:shadow-2xl hover:shadow-[#1f5a3f]/10"
                 >
                   {/* Product Image */}
-                  <div className="relative flex h-80 items-center justify-center overflow-hidden bg-[#f5f3e9] p-3">
+                  <div className="relative flex h-72 items-center justify-center overflow-hidden bg-gradient-to-b from-[#f7f0dc] to-[#e8f0dc] p-4">
                     {!product.image || failedImages.includes(product.name) ? (
                       <div className="px-6 text-center text-sm text-gray-500">
                         {product.image
@@ -1046,11 +1299,13 @@ Please confirm my order and delivery details.`;
                           : "No image available"}
                       </div>
                     ) : (
-                      <img
+                      <Image
                         src={product.image}
                         alt={product.alt}
-                        loading="lazy"
-                        className="h-full w-full rounded-xl object-contain transition-transform duration-700 ease-out group-hover:scale-105"
+                        fill
+                        sizes="(min-width: 1280px) 380px, (min-width: 640px) 45vw, 100vw"
+                        unoptimized
+                        className="rounded-xl object-contain p-4 transition-transform duration-700 ease-out group-hover:scale-105"
                         onError={() =>
                           setFailedImages((current) =>
                             current.includes(product.name)
@@ -1061,34 +1316,77 @@ Please confirm my order and delivery details.`;
                       />
                     )}
 
-                    <span className="absolute left-5 top-5 rounded-full bg-white/95 px-4 py-2 text-xs font-bold tracking-wider text-[#244b35]">
+                    <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3.5 py-1.5 text-[11px] font-bold tracking-wider text-[#1f5a3f] shadow-sm">
                       {product.tag}
                     </span>
 
                     {product.featured && (
-                      <span className="absolute right-5 top-5 rounded-full bg-[#244b35] px-3 py-2 text-xs font-bold text-white">
+                      <span className="absolute right-4 top-4 rounded-full bg-[#1f5a3f] px-3 py-1.5 text-[11px] font-bold tracking-wider text-white">
                         FEATURED
+                      </span>
+                    )}
+
+                    <button
+                      onClick={() => openQuick(product)}
+                      aria-label={`Quick view ${product.name}`}
+                      className="absolute bottom-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-xs font-semibold text-[#1f5a3f] shadow-md transition hover:bg-[#1f5a3f] hover:text-white sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 sm:focus-visible:translate-y-0 sm:focus-visible:opacity-100"
+                    >
+                      <Eye size={14} /> Quick view
+                    </button>
+
+                    {product.originalPrice && (
+                      <span className="absolute bottom-4 left-4 rounded-full bg-[#d9a441] px-3 py-1.5 text-[11px] font-bold text-white">
+                        {Math.round(
+                          (1 - product.price / product.originalPrice) * 100
+                        )}
+                        % OFF
                       </span>
                     )}
                   </div>
 
                   {/* Product Details */}
-                  <div className="p-7 md:p-9">
-                    <p className="text-sm font-semibold text-[#71965b]">
-                      {product.subtitle}
-                    </p>
+                  <div className="flex flex-1 flex-col p-6 md:p-7">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5a8a46]">
+                        {product.subtitle}
+                      </p>
 
-                    <h2 className="mt-3 text-2xl font-bold md:text-3xl">
+                      <button
+                        onClick={() => toggleWishlist(product.name)}
+                        aria-pressed={wishlist.includes(product.name)}
+                        aria-label={
+                          wishlist.includes(product.name)
+                            ? `Remove ${product.name} from saved`
+                            : `Save ${product.name}`
+                        }
+                        className={`-m-1 rounded-full p-2 transition hover:bg-[#fbf1d9] ${
+                          wishlist.includes(product.name)
+                            ? "text-[#d9a441]"
+                            : "text-gray-400 hover:text-[#d9a441]"
+                        }`}
+                      >
+                        <Heart
+                          size={20}
+                          fill={
+                            wishlist.includes(product.name)
+                              ? "currentColor"
+                              : "none"
+                          }
+                        />
+                      </button>
+                    </div>
+
+                    <h2 className="mt-2 text-2xl font-semibold">
                       {product.name}
                     </h2>
 
-                    <p className="mt-4 leading-7 text-gray-600">
+                    <p className="mt-3 line-clamp-3 flex-1 leading-7 text-gray-600">
                       {product.description}
                     </p>
 
                     {product.price > 0 ? (
                       <div className="mt-5 flex items-baseline gap-2.5">
-                        <span className="text-2xl font-bold">
+                        <span className="text-3xl font-bold">
                           ₹{product.price}
                         </span>
                         {product.originalPrice && (
@@ -1103,25 +1401,40 @@ Please confirm my order and delivery details.`;
                       </p>
                     )}
 
-                    {/* Add to Cart */}
-                    <button
-                      onClick={() => addToCart(product)}
-                      className="mt-6 w-full rounded-full bg-[#244b35] px-6 py-3 font-semibold text-white transition hover:bg-green-800"
-                    >
-                      {product.price > 0
-                        ? "Add to Cart +"
-                        : "Enquire About Product →"}
-                    </button>
-
-                    {/* Buy Now */}
-                    {product.price > 0 && (
+                    <div className="mt-5 flex gap-3">
                       <button
-                        onClick={() => buyNow(product)}
-                        className="mt-3 w-full rounded-full border-2 border-[#244b35] bg-white px-6 py-3 font-semibold text-[#244b35] transition hover:bg-[#edf2e7]"
+                        onClick={(e) => {
+                          const button = e.currentTarget;
+                          const alreadyInCart = cart.some(
+                            (item) => item.name === product.name
+                          );
+                          addToCart(product);
+                          if (product.price > 0 && !alreadyInCart) {
+                            flyToCart(button);
+                          }
+                        }}
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#1f5a3f] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#123524]"
                       >
-                        Buy Now →
+                        {product.price > 0 ? (
+                          <>
+                            <Plus size={16} /> Add to Cart
+                          </>
+                        ) : (
+                          <>
+                            <MessageCircle size={16} /> Enquire
+                          </>
+                        )}
                       </button>
-                    )}
+
+                      {product.price > 0 && (
+                        <button
+                          onClick={() => buyNow(product)}
+                          className="inline-flex flex-1 items-center justify-center rounded-full border-2 border-[#1f5a3f] bg-white px-5 py-3 text-sm font-semibold text-[#1f5a3f] transition hover:bg-[#e8f0dc]"
+                        >
+                          Buy Now →
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               ))}
@@ -1130,9 +1443,11 @@ Please confirm my order and delivery details.`;
         </div>
       </section>
 
+      <TrustStrip />
+
       {/* Contact */}
-      <section className="bg-[#edf2e7] px-6 py-14 text-center">
-        <h2 className="text-3xl font-bold">Goodness worth sharing</h2>
+      <section className="bg-[#e8f0dc] px-6 py-14 text-center">
+        <h2 className="text-3xl font-semibold">Goodness worth sharing</h2>
 
         <p className="mx-auto mt-4 max-w-xl leading-7 text-gray-600">
           Have questions about our products? Get in touch with the Naira Agro
@@ -1140,17 +1455,219 @@ Please confirm my order and delivery details.`;
         </p>
 
         <Link
-          href="/#contact"
-          className="mt-6 inline-flex rounded-full border border-[#244b35] px-6 py-3 font-semibold hover:bg-white"
+          href="/contact"
+          className="mt-6 inline-flex rounded-full border border-[#1f5a3f] px-6 py-3 font-semibold transition hover:bg-white"
         >
           Contact Us
         </Link>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-[#193726] px-6 py-7 text-center text-sm text-white/70">
-        © 2026 Naira Agro. All rights reserved.
-      </footer>
+      {/* QUICK VIEW */}
+      {quickView && (
+        <div
+          className="fixed inset-0 z-[105] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-6"
+          onClick={closeQuick}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={quickView.name}
+            onClick={(e) => e.stopPropagation()}
+            className="menu-in relative grid max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl bg-[#fdf8ec] shadow-2xl sm:rounded-3xl md:grid-cols-2"
+          >
+            <button
+              onClick={closeQuick}
+              aria-label="Close quick view"
+              className="absolute right-4 top-4 z-10 rounded-full bg-white p-2 text-gray-500 shadow transition hover:text-black"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="relative h-72 bg-gradient-to-b from-[#f7f0dc] to-[#e8f0dc] md:h-full md:min-h-[460px]">
+              {quickView.image && !failedImages.includes(quickView.name) ? (
+                <Image
+                  src={quickView.image}
+                  alt={quickView.alt}
+                  fill
+                  sizes="(min-width: 768px) 440px, 100vw"
+                  unoptimized
+                  className="object-contain p-6"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-[#5a8a46]">
+                  <Leaf size={56} />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col p-6 md:p-9">
+              <div className="absolute left-4 top-4 z-10 flex gap-2 md:static md:mb-4 md:justify-end md:pr-12">
+                <button
+                  onClick={() => shareProduct(quickView)}
+                  aria-label="Share this product"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-[#1f5a3f] shadow transition hover:bg-[#e8f0dc]"
+                >
+                  <Share2 size={14} /> Share
+                </button>
+                <button
+                  onClick={() => toggleWishlist(quickView.name)}
+                  aria-pressed={wishlist.includes(quickView.name)}
+                  aria-label="Save product"
+                  className={`inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-semibold shadow transition hover:bg-[#fbf1d9] ${
+                    wishlist.includes(quickView.name)
+                      ? "text-[#b8832a]"
+                      : "text-[#1f5a3f]"
+                  }`}
+                >
+                  <Heart
+                    size={14}
+                    fill={
+                      wishlist.includes(quickView.name)
+                        ? "currentColor"
+                        : "none"
+                    }
+                  />
+                  {wishlist.includes(quickView.name) ? "Saved" : "Save"}
+                </button>
+              </div>
+
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5a8a46]">
+                {quickView.subtitle}
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold">{quickView.name}</h2>
+
+              {quickView.price > 0 ? (
+                <div className="mt-4 flex items-baseline gap-3">
+                  <span className="text-3xl font-bold">₹{quickView.price}</span>
+                  {quickView.originalPrice && (
+                    <span className="text-gray-400 line-through">
+                      ₹{quickView.originalPrice}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-4 text-lg font-semibold">Price on enquiry</p>
+              )}
+
+              <p className="mt-5 flex-1 leading-7 text-gray-600">
+                {quickView.description || "No description available."}
+              </p>
+
+              {quickView.price > 0 && (
+                <div className="mt-6 flex items-center gap-4">
+                  <span className="text-sm font-semibold">Quantity</span>
+                  <div className="flex items-center gap-3 rounded-full border border-green-900/20 bg-white px-2 py-1">
+                    <button
+                      onClick={() => setQuickQty((q) => Math.max(1, q - 1))}
+                      aria-label="Decrease quantity"
+                      className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#e8f0dc]"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span className="w-6 text-center font-semibold">
+                      {quickQty}
+                    </span>
+                    <button
+                      onClick={() => setQuickQty((q) => Math.min(20, q + 1))}
+                      aria-label="Increase quantity"
+                      className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#e8f0dc]"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <button
+                  onClick={() => {
+                    addToCart(quickView, quickQty);
+                    closeQuick();
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#1f5a3f] px-6 py-3.5 font-semibold text-white transition hover:bg-[#123524]"
+                >
+                  {quickView.price > 0 ? (
+                    <>
+                      <Plus size={16} /> Add to Cart
+                    </>
+                  ) : (
+                    <>
+                      <MessageCircle size={16} /> Enquire
+                    </>
+                  )}
+                </button>
+
+                {quickView.price > 0 && (
+                  <button
+                    onClick={() => {
+                      buyNow(quickView, quickQty);
+                      closeQuick();
+                    }}
+                    className="inline-flex flex-1 items-center justify-center rounded-full border-2 border-[#1f5a3f] bg-white px-6 py-3.5 font-semibold text-[#1f5a3f] transition hover:bg-[#e8f0dc]"
+                  >
+                    Buy Now →
+                  </button>
+                )}
+              </div>
+
+              {(() => {
+                const related = products
+                  .filter(
+                    (p) =>
+                      p.name !== quickView.name &&
+                      p.category === quickView.category
+                  )
+                  .slice(0, 3);
+
+                if (related.length === 0) return null;
+
+                return (
+                  <div className="mt-7 border-t border-green-900/10 pt-5">
+                    <p className="text-sm font-semibold">You may also like</p>
+                    <div className="mt-3 flex gap-3">
+                      {related.map((p) => (
+                        <button
+                          key={p.name}
+                          onClick={() => {
+                            openQuick(p);
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-green-900/10 bg-white p-2 text-left transition hover:border-green-700"
+                        >
+                          <Thumb src={p.image} alt={p.name} />
+                          <span className="min-w-0 text-xs font-semibold leading-4">
+                            <span className="line-clamp-2">{p.name}</span>
+                            {p.price > 0 && (
+                              <span className="mt-1 block font-normal text-gray-500">
+                                ₹{p.price}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE MINI CART BAR */}
+      {totalItems > 0 && !cartOpen && !checkoutOpen && !quickView && (
+        <button
+          onClick={() => setCartOpen(true)}
+          className="menu-in fixed inset-x-4 bottom-4 z-[80] flex items-center justify-between rounded-full bg-[#1f5a3f] px-6 py-4 text-white shadow-2xl shadow-green-950/30 md:hidden"
+        >
+          <span className="flex items-center gap-3 font-semibold">
+            <ShoppingBag size={20} />
+            {totalItems} item{totalItems === 1 ? "" : "s"} · ₹{totalPrice}
+          </span>
+          <span className="text-sm font-bold">View Cart →</span>
+        </button>
+      )}
+
+      <Footer />
     </main>
   );
 }

@@ -1,5 +1,12 @@
 import Link from "next/link";
 import Header from "../components/Header";
+import AnnouncementBar from "../components/AnnouncementBar";
+import Footer from "../components/Footer";
+import Reveal from "../components/Reveal";
+import Wave from "../components/Wave";
+import ParallaxImage from "../components/ParallaxImage";
+import FloatingDecor from "../components/FloatingDecor";
+import { HowToUse, Testimonials, Faq } from "../components/HomeExtras";
 
 const honeyImage = "/images/honey.jpeg";
 
@@ -10,30 +17,27 @@ const farmImage =
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden bg-[#fcfbf7] text-[#244b35]">
-      {/* Announcement bar */}
-      <div className="bg-[#193726] px-4 py-3 text-center text-xs font-medium tracking-wide text-white sm:text-sm">
-        <span className="mr-2">✳</span>
-        GOODNESS FROM NATURE, MADE PART OF YOUR EVERYDAY
-        <span className="ml-2">✳</span>
-      </div>
+    <main className="min-h-screen overflow-hidden bg-[#fdf8ec] text-[#1f5a3f]">
+      <AnnouncementBar />
 
       <Header />
 
       {/* Hero */}
       <section
         id="home"
-        className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 sm:px-8 md:grid-cols-2 md:py-20 lg:gap-16 lg:px-12"
+        className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-12 sm:px-8 md:grid-cols-2 md:py-20 lg:gap-16 lg:px-12"
       >
+        <FloatingDecor />
+
         <div className="relative z-10">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#d9e3d0] bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#52784b] shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-[#71965b]" />
+            <span className="h-2 w-2 rounded-full bg-[#d9a441]" />
             A little closer to nature
           </div>
 
           <h1 className="max-w-xl text-5xl font-semibold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
             Nature has a
-            <span className="mt-2 block font-serif italic font-normal text-[#71965b]">
+            <span className="mt-2 block font-serif italic font-normal text-[#5a8a46]">
               beautiful way
             </span>
             of nourishing us.
@@ -47,7 +51,7 @@ export default function Home() {
           <div className="mt-8 flex flex-wrap gap-3">
             <a
               href="#products"
-              className="group inline-flex items-center gap-3 rounded-full bg-[#244b35] px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-green-950/10 transition duration-300 hover:-translate-y-1 hover:bg-[#193726]"
+              className="group inline-flex items-center gap-3 rounded-full bg-[#1f5a3f] px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-green-950/10 transition duration-300 hover:-translate-y-1 hover:bg-[#123524]"
             >
               Explore Our Products
               <span className="transition-transform group-hover:translate-x-1">
@@ -57,19 +61,18 @@ export default function Home() {
 
             <a
               href="#about"
-              className="inline-flex items-center rounded-full border border-[#cbd7c4] px-7 py-4 text-sm font-semibold transition duration-300 hover:bg-[#edf2e7]"
+              className="inline-flex items-center rounded-full border border-[#cbd7c4] px-7 py-4 text-sm font-semibold transition duration-300 hover:bg-[#e8f0dc]"
             >
               Our Story
             </a>
           </div>
 
           <div className="mt-10 flex flex-wrap gap-x-7 gap-y-4 border-t border-[#e5e8dd] pt-6">
-            <div className="flex items-center gap-2 text-sm text-[#526453]">
-              <span className="text-lg"></span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-[#526453]">
-              <span className="text-lg"></span>
-            </div>
+            {["🌾 Farm inspired", "🍯 Raw honey", "🍃 Pure moringa"].map((t) => (
+              <div key={t} className="flex items-center gap-2 text-sm font-medium text-[#526453]">
+                {t}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -77,12 +80,11 @@ export default function Home() {
           <div className="absolute -right-5 -top-5 h-32 w-32 rounded-full bg-[#e5ead8] blur-2xl" />
           <div className="absolute -bottom-6 -left-5 h-36 w-36 rounded-full bg-[#f3dfb7] blur-2xl" />
 
-          <div className="relative overflow-hidden rounded-[2rem] rounded-bl-[7rem] border-[7px] border-white shadow-2xl shadow-[#244b35]/15">
-            <img
+          <div className="relative overflow-hidden rounded-[2rem] rounded-bl-[7rem] border-[7px] border-white shadow-2xl shadow-[#1f5a3f]/15">
+            <ParallaxImage
               src={farmImage}
               alt="Lush green farm fields in natural sunlight"
-              fetchPriority="high"
-              className="h-[400px] w-full object-cover transition duration-700 hover:scale-105 sm:h-[520px]"
+              className="h-[400px] w-full object-cover sm:h-[520px]"
             />
 
             <div className="absolute inset-0 bg-gradient-to-t from-[#10291d]/65 via-transparent to-transparent" />
@@ -97,7 +99,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="absolute -right-2 top-8 max-w-[175px] rounded-2xl border border-white/80 bg-white/95 p-4 shadow-xl backdrop-blur sm:-right-8 sm:max-w-[190px]">
+          <div className="float-soft absolute -right-2 top-8 max-w-[175px] rounded-2xl border border-white/80 bg-white/95 p-4 shadow-xl backdrop-blur sm:-right-8 sm:max-w-[190px]">
             <span className="text-2xl">🌱</span>
             <p className="mt-2 text-sm font-bold">From farm inspiration</p>
             <p className="mt-1 text-xs leading-5 text-gray-500">
@@ -111,7 +113,7 @@ export default function Home() {
       <section className="border-y border-[#e6e8dc] bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-6 py-7 sm:grid-cols-3 sm:px-8 lg:px-12">
           <div className="flex items-center justify-center gap-3 sm:justify-start">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#edf2e7] text-xl">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e8f0dc] text-xl">
               🌾
             </span>
             <div>
@@ -164,7 +166,7 @@ export default function Home() {
           </div>
 
           <div className="absolute -bottom-5 right-3 rounded-2xl border border-[#e9e6d9] bg-white px-5 py-4 shadow-lg sm:-right-5">
-            <p className="font-serif text-2xl italic text-[#71965b]">
+            <p className="font-serif text-2xl italic text-[#5a8a46]">
               Nature, always.
             </p>
             <p className="mt-1 text-xs text-gray-500">
@@ -174,13 +176,13 @@ export default function Home() {
         </div>
 
         <div className="pt-5 md:pt-0">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#71965b]">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#5a8a46]">
             A story inspired by nature
           </p>
 
           <h2 className="mt-5 text-4xl font-semibold leading-tight sm:text-5xl">
             Good things begin
-            <span className="block font-serif italic font-normal text-[#71965b]">
+            <span className="block font-serif italic font-normal text-[#5a8a46]">
               with the earth.
             </span>
           </h2>
@@ -199,7 +201,7 @@ export default function Home() {
 
           <Link
             href="/about"
-            className="group mt-7 inline-flex items-center gap-3 border-b border-[#71965b] pb-2 text-sm font-bold transition hover:text-[#71965b]"
+            className="group mt-7 inline-flex items-center gap-3 border-b border-[#5a8a46] pb-2 text-sm font-bold transition hover:text-[#5a8a46]"
           >
             Discover our story
             <span className="transition-transform group-hover:translate-x-1">
@@ -210,14 +212,15 @@ export default function Home() {
       </section>
 
       {/* Products */}
+      <Wave top="#fdf8ec" fill="#f1f0df" />
       <section
         id="products"
-        className="bg-[#f0f3e9] px-5 py-20 sm:px-8 md:py-28 lg:px-12"
+        className="honeycomb bg-[#f1f0df] px-5 py-20 sm:px-8 md:py-28 lg:px-12"
       >
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#71965b]">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#5a8a46]">
                 Carefully selected for your kitchen
               </p>
               <h2 className="mt-4 text-4xl font-semibold sm:text-5xl">
@@ -231,9 +234,10 @@ export default function Home() {
             </p>
           </div>
 
+          <Reveal>
           <div className="mt-10 grid gap-7 md:grid-cols-2">
             {/* Honey card */}
-            <article className="group overflow-hidden rounded-[1.75rem] border border-[#e7e8dd] bg-white transition duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[#244b35]/10">
+            <article className="group overflow-hidden rounded-[1.75rem] border border-[#e7e8dd] bg-white transition duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[#1f5a3f]/10">
               <div className="relative overflow-hidden">
                 <img
                   src={honeyImage}
@@ -242,7 +246,7 @@ export default function Home() {
                   className="h-[300px] w-full bg-white object-contain transition duration-700 group-hover:scale-105 sm:h-[370px]"
                 />
 
-                <span className="absolute left-5 top-5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-[#244b35] shadow-sm">
+                <span className="absolute left-5 top-5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-[#1f5a3f] shadow-sm">
                   GOLDEN GOODNESS
                 </span>
               </div>
@@ -268,7 +272,7 @@ export default function Home() {
                 <div className="mt-6">
                   <Link
                     href="/products?buyNow=Raw%20Wildflower%20Honey"
-                    className="inline-flex items-center gap-3 rounded-full border border-[#244b35] px-6 py-3.5 text-sm font-semibold text-[#244b35] transition hover:-translate-y-1 hover:bg-[#edf2e7]"
+                    className="inline-flex items-center gap-3 rounded-full border border-[#1f5a3f] px-6 py-3.5 text-sm font-semibold text-[#1f5a3f] transition hover:-translate-y-1 hover:bg-[#e8f0dc]"
                   >
                     Buy Now <span>→</span>
                   </Link>
@@ -277,7 +281,7 @@ export default function Home() {
             </article>
 
             {/* Moringa card */}
-            <article className="group overflow-hidden rounded-[1.75rem] border border-[#e7e8dd] bg-white transition duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[#244b35]/10">
+            <article className="group overflow-hidden rounded-[1.75rem] border border-[#e7e8dd] bg-white transition duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-[#1f5a3f]/10">
               <div className="relative overflow-hidden">
                 <img
                   src={moringaImage}
@@ -286,7 +290,7 @@ export default function Home() {
                   className="h-[300px] w-full bg-white object-contain transition duration-700 group-hover:scale-105 sm:h-[370px]"
                 />
 
-                <span className="absolute left-5 top-5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-[#244b35] shadow-sm">
+                <span className="absolute left-5 top-5 rounded-full bg-white/95 px-4 py-2 text-xs font-semibold text-[#1f5a3f] shadow-sm">
                   GREEN & NATURAL
                 </span>
               </div>
@@ -294,7 +298,7 @@ export default function Home() {
               <div className="p-6 sm:p-8">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#71965b]">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5a8a46]">
                       From the leaf
                     </p>
                     <h3 className="mt-2 text-2xl font-semibold">
@@ -312,7 +316,7 @@ export default function Home() {
                 <div className="mt-6">
                   <Link
                     href="/products?buyNow=Moringa%20Powder"
-                    className="inline-flex items-center gap-3 rounded-full border border-[#244b35] px-6 py-3.5 text-sm font-semibold text-[#244b35] transition hover:-translate-y-1 hover:bg-[#edf2e7]"
+                    className="inline-flex items-center gap-3 rounded-full border border-[#1f5a3f] px-6 py-3.5 text-sm font-semibold text-[#1f5a3f] transition hover:-translate-y-1 hover:bg-[#e8f0dc]"
                   >
                     Buy Now <span>→</span>
                   </Link>
@@ -320,11 +324,12 @@ export default function Home() {
               </div>
             </article>
           </div>
+          </Reveal>
 
           <div className="mt-9 text-center">
             <Link
               href="/products"
-              className="inline-flex items-center gap-3 rounded-full border border-[#244b35] px-7 py-3.5 text-sm font-semibold text-[#244b35] transition hover:bg-[#244b35] hover:text-white"
+              className="inline-flex items-center gap-3 rounded-full border border-[#1f5a3f] px-7 py-3.5 text-sm font-semibold text-[#1f5a3f] transition hover:bg-[#1f5a3f] hover:text-white"
             >
               View All Products <span>→</span>
             </Link>
@@ -339,7 +344,8 @@ export default function Home() {
 
       {/* Farm journey */}
       <section className="px-5 py-20 sm:px-8 md:py-28 lg:px-12">
-        <div className="mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-[#193726]">
+        <Reveal>
+        <div className="mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-[#123524]">
           <div className="grid md:grid-cols-2">
             <div className="flex flex-col justify-center p-7 text-white sm:p-12 lg:p-16">
               <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#b9d1a7]">
@@ -361,7 +367,7 @@ export default function Home() {
 
               <Link
                 href="/about"
-                className="mt-8 inline-flex w-fit items-center gap-3 rounded-full bg-[#f0f3e9] px-6 py-3.5 text-sm font-bold text-[#244b35] transition hover:bg-white"
+                className="mt-8 inline-flex w-fit items-center gap-3 rounded-full bg-[#f1f0df] px-6 py-3.5 text-sm font-bold text-[#1f5a3f] transition hover:bg-white"
               >
                 Meet Naira Agro <span>→</span>
               </Link>
@@ -374,30 +380,39 @@ export default function Home() {
                 loading="lazy"
                 className="absolute inset-0 h-full w-full object-cover transition duration-700 hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#193726]/30 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#123524]/30 to-transparent" />
             </div>
           </div>
         </div>
+        </Reveal>
       </section>
 
+      <HowToUse />
+
+      <Testimonials />
+
+      <Faq />
+
       {/* Contact CTA */}
+      <Wave top="#f1f0df" fill="#eaf0d9" />
       <section
         id="contact"
-        className="relative overflow-hidden bg-[#e8eddf] px-5 py-20 text-center sm:px-8 md:py-24"
+        className="honeycomb relative overflow-hidden bg-[#eaf0d9] px-5 py-20 text-center sm:px-8 md:py-24"
       >
         <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-white/70 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -right-12 h-72 w-72 rounded-full bg-[#d2dfc4] blur-3xl" />
 
+        <Reveal>
         <div className="relative mx-auto max-w-3xl">
           <span className="text-4xl">🌱</span>
 
-          <p className="mt-5 text-xs font-bold uppercase tracking-[0.22em] text-[#71965b]">
-            Let's talk naturally
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.22em] text-[#5a8a46]">
+            Let&apos;s talk naturally
           </p>
 
           <h2 className="mt-4 text-4xl font-semibold sm:text-5xl">
             Something good
-            <span className="block font-serif italic font-normal text-[#71965b]">
+            <span className="block font-serif italic font-normal text-[#5a8a46]">
               starts with a hello.
             </span>
           </h2>
@@ -410,7 +425,7 @@ export default function Home() {
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/contact"
-              className="inline-flex items-center gap-3 rounded-full bg-[#244b35] px-7 py-4 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-1 hover:bg-[#193726]"
+              className="inline-flex items-center gap-3 rounded-full bg-[#1f5a3f] px-7 py-4 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-1 hover:bg-[#123524]"
             >
               Get in Touch <span>→</span>
             </Link>
@@ -423,64 +438,10 @@ export default function Home() {
             </Link>
           </div>
         </div>
+        </Reveal>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-[#142b1e] px-5 pb-7 pt-12 text-white sm:px-8">
-        <div className="mx-auto grid max-w-7xl gap-9 border-b border-white/15 pb-9 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <Link href="/" className="inline-flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#dce8cf] text-xl text-[#244b35]">
-                ✳
-              </span>
-              <span className="font-serif text-3xl">Naira Agro</span>
-            </Link>
-
-            <p className="mt-4 max-w-sm text-sm leading-7 text-white/65">
-              Inspired by the farm. Bringing the natural character of honey
-              and moringa to your everyday kitchen.
-            </p>
-          </div>
-
-          <div>
-            <h3 className="font-semibold">Explore</h3>
-            <div className="mt-4 flex flex-col items-start gap-3 text-sm text-white/65">
-              <Link href="/" className="transition hover:text-white">
-                Home
-              </Link>
-              <Link href="/about" className="transition hover:text-white">
-                Our Story
-              </Link>
-              <Link href="/products" className="transition hover:text-white">
-                Products
-              </Link>
-              <Link href="/contact" className="transition hover:text-white">
-                Contact
-              </Link>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-semibold">Our Collection</h3>
-            <p className="mt-4 text-sm leading-7 text-white/65">
-              Raw Wildflower Honey
-              <br />
-              Moringa Powder
-            </p>
-            <Link
-              href="/contact"
-              className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#c6d9b5] transition hover:text-white"
-            >
-              Ask us a question <span>→</span>
-            </Link>
-          </div>
-        </div>
-
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 pt-6 text-xs text-white/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Naira Agro. All rights reserved.</p>
-          <p>Rooted in nature. Inspired by the farm.</p>
-        </div>
-      </footer>
+      <Footer />
     </main>
   );
 }
