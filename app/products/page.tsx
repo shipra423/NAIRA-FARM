@@ -1386,14 +1386,15 @@ Please confirm my order and delivery details.`;
 
                     {product.price > 0 ? (
                       <div className="mt-5 flex items-baseline gap-2.5">
-                        <span className="text-3xl font-bold">
-                          ₹{product.price}
-                        </span>
                         {product.originalPrice && (
-                          <span className="text-base font-normal text-gray-400 line-through">
+                          <span className="text-base font-normal text-gray-400 line-through decoration-red-500/70 decoration-2">
+                            <span className="text-xs no-underline">MRP </span>
                             ₹{product.originalPrice}
                           </span>
                         )}
+                        <span className="text-3xl font-extrabold text-[#1f5a3f]">
+                          ₹{product.price}
+                        </span>
                       </div>
                     ) : (
                       <p className="mt-5 text-lg font-semibold">
@@ -1538,12 +1539,14 @@ Please confirm my order and delivery details.`;
 
               {quickView.price > 0 ? (
                 <div className="mt-4 flex items-baseline gap-3">
-                  <span className="text-3xl font-bold">₹{quickView.price}</span>
                   {quickView.originalPrice && (
-                    <span className="text-gray-400 line-through">
+                    <span className="text-lg text-gray-400 line-through decoration-red-500/70 decoration-2">
                       ₹{quickView.originalPrice}
                     </span>
                   )}
+                  <span className="text-3xl font-extrabold text-[#1f5a3f]">
+                    ₹{quickView.price}
+                  </span>
                 </div>
               ) : (
                 <p className="mt-4 text-lg font-semibold">Price on enquiry</p>
